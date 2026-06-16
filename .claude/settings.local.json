@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\data\\\\mockData.js\")",
+      "Bash(Measure-Object -Line)",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\Applications.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\Apply.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\CourseDetail.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\Courses.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\Notifications.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\OTPVerification.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\Scholarships.jsx\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\src\\\\pages\\\\ApplicationDetail.jsx\")",
+      "PowerShell(@\\(\"mockData.js\",\"Applications.jsx\",\"Apply.jsx\",\"CourseDetail.jsx\",\"Courses.jsx\",\"Notifications.jsx\",\"OTPVerification.jsx\",\"Scholarships.jsx\",\"ApplicationDetail.jsx\"\\) | ForEach-Object { $f = if \\($_ -eq \"mockData.js\"\\) { \"src\\\\data\\\\$_\" } else { \"src\\\\pages\\\\$_\" }; $lines = \\(Get-Content \"C:\\\\Users\\\\kinle\\\\Desktop\\\\ascend.12\\\\$f\"\\).Count; \"$f : $lines lines\" })",
+      "Bash(npx vite *)"
+    ]
+  }
+}
