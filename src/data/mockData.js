@@ -142,6 +142,37 @@ export const findStudentByCID = (cid) => {
   return { indexNumber: entry[0], student: entry[1] }
 }
 
+// ─────────────────────────────────────────
+//  Multi-factor identity verification
+//  (mirrors RUB admission portal: Index No. + CID + DOB
+//   must ALL match before a record is released)
+// ─────────────────────────────────────────
+const normalizeDOB = (value) => {
+  if (!value) return null
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return null
+  return d.toDateString()
+}
+
+export const verifyStudentIdentity = ({ indexNumber, cid, dob }) => {
+  // Generic, single error message on purpose — never reveal *which*
+  // field was wrong (index/CID/DOB), so an attacker can't brute-force
+  // one field at a time against a fixed value of the others.
+  const GENERIC_ERROR = 'The Index Number, CID, and Date of Birth you entered do not match our BCSEA records. Please check and try again.'
+
+  const student = mockBCSEADatabase[indexNumber]
+  if (!student) return { success: false, error: GENERIC_ERROR }
+
+  const cidMatches = student.CID === cid
+  const inputDOB = normalizeDOB(dob)
+  const recordDOB = normalizeDOB(student.dob)
+  const dobMatches = inputDOB !== null && recordDOB !== null && inputDOB === recordDOB
+
+  if (!cidMatches || !dobMatches) return { success: false, error: GENERIC_ERROR }
+
+  return { success: true, student, indexNumber }
+}
+
 export const fetchBCSEAData = (indexNumber) => {
   return new Promise((resolve, reject) => {
     setTimeout(() => {

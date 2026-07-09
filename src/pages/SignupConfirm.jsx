@@ -4,7 +4,7 @@ import logo from '../logo.png'
 import { generateOTP, sendOTPEmail } from '../utils/emailOTP'
 
 const GOLD = '#aa8453'
-const STEPS = ['Index', 'Details', 'OTP', 'Credentials']
+const STEPS = ['Verify', 'Details', 'OTP', 'Credentials']
 
 export default function SignupConfirm() {
   const navigate = useNavigate()

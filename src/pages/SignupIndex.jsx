@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { findStudentByCID } from '../data/mockData'
+import { verifyStudentIdentity } from '../data/mockData'
 import logo from '../logo.png'
 
 const GOLD = '#aa8453'
-const STEPS = ['Index', 'Details', 'OTP', 'Credentials']
+const STEPS = ['Verify', 'Details', 'OTP', 'Credentials']
+
+const MAX_ATTEMPTS = 5
+const LOCKOUT_MS = 60_000
 
 const LeftPanel = () => (
   <div className="hidden lg:flex" style={{
@@ -60,17 +63,57 @@ const LeftPanel = () => (
 
 export default function SignupIndex() {
   const navigate = useNavigate()
+  const [indexNumber, setIndexNumber] = useState('')
   const [cid, setCid]     = useState('')
+  const [dob, setDob]     = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const [lockedUntil, setLockedUntil] = useState(null)
+  const [lockRemaining, setLockRemaining] = useState(0)
+  const tickRef = useRef(null)
+
+  useEffect(() => {
+    if (!lockedUntil) return
+    tickRef.current = setInterval(() => {
+      const remaining = Math.ceil((lockedUntil - Date.now()) / 1000)
+      if (remaining <= 0) {
+        setLockedUntil(null)
+        setLockRemaining(0)
+        setAttempts(0)
+        setError('')
+        clearInterval(tickRef.current)
+      } else {
+        setLockRemaining(remaining)
+      }
+    }, 500)
+    return () => clearInterval(tickRef.current)
+  }, [lockedUntil])
+
+  const isLocked = !!lockedUntil && lockRemaining > 0
+  const fieldsValid = indexNumber.length === 12 && cid.length === 11 && dob.length === 10
 
   const handleSubmit = async e => {
     e.preventDefault()
-    if (cid.length !== 11) { setError('CID number must be exactly 11 digits'); return }
+    if (isLocked) return
+    if (!fieldsValid) { setError('Please fill in your Index Number, CID, and Date of Birth correctly.'); return }
     setLoading(true)
     await new Promise(r => setTimeout(r, 800))
-    const result = findStudentByCID(cid)
-    if (!result) { setError('CID not found in BCSEA records. Please check and try again.'); setLoading(false); return }
+    const result = verifyStudentIdentity({ indexNumber, cid, dob })
+    if (!result.success) {
+      const nextAttempts = attempts + 1
+      setAttempts(nextAttempts)
+      if (nextAttempts >= MAX_ATTEMPTS) {
+        setLockedUntil(Date.now() + LOCKOUT_MS)
+        setLockRemaining(Math.ceil(LOCKOUT_MS / 1000))
+        setError(`Too many failed attempts. Please wait before trying again.`)
+      } else {
+        setError(`${result.error} (${MAX_ATTEMPTS - nextAttempts} attempt${MAX_ATTEMPTS - nextAttempts === 1 ? '' : 's'} remaining)`)
+      }
+      setLoading(false)
+      return
+    }
+    setAttempts(0)
     navigate('/signup/confirm', { state: { student: result.student, indexNumber: result.indexNumber } })
     setLoading(false)
   }
@@ -117,23 +160,60 @@ export default function SignupIndex() {
 
           {/* Heading */}
           <div style={{ marginBottom: '28px' }}>
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#1a0e04', marginBottom: '6px', fontFamily: 'Georgia, serif' }}>Enter Your CID Number</h1>
-            <p style={{ fontSize: '0.87rem', color: '#7a6a5a', lineHeight: 1.5 }}>Your 11-digit Citizenship Identity Card number</p>
+            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#1a0e04', marginBottom: '6px', fontFamily: 'Georgia, serif' }}>Verify Your Identity</h1>
+            <p style={{ fontSize: '0.87rem', color: '#7a6a5a', lineHeight: 1.5 }}>Enter your Index Number, CID, and Date of Birth exactly as they appear on your BHSEC records</p>
           </div>
 
           {/* Form card */}
           <div style={{ background: '#ffffff', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 32px rgba(26,15,4,0.08)', border: '1px solid #ece6dc' }}>
             <form onSubmit={handleSubmit}>
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#5c4a38', marginBottom: '8px', letterSpacing: '0.02em' }}>CID Number</label>
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#5c4a38', marginBottom: '8px', letterSpacing: '0.02em' }}>BHSEC Index Number</label>
                 <input
                   type="text" inputMode="numeric" autoFocus
+                  placeholder="012240040066"
+                  value={indexNumber}
+                  disabled={isLocked}
+                  onChange={e => { setIndexNumber(e.target.value.replace(/\D/g,'').slice(0,12)); setError('') }}
+                  maxLength={12}
+                  style={{
+                    width: '100%', padding: '13px 16px', fontSize: '1rem', fontWeight: 600, letterSpacing: '0.1em',
+                    background: '#faf8f5', border: `1.5px solid ${error ? '#ef4444' : '#e0d9cf'}`, borderRadius: '12px',
+                    color: '#1a0e04', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', transition: 'border-color 0.2s',
+                  }}
+                  onFocus={e => e.target.style.borderColor = GOLD}
+                  onBlur={e => e.target.style.borderColor = error ? '#ef4444' : '#e0d9cf'}
+                />
+              </div>
+
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#5c4a38', marginBottom: '8px', letterSpacing: '0.02em' }}>CID Number</label>
+                <input
+                  type="text" inputMode="numeric"
                   placeholder="10101000123"
                   value={cid}
+                  disabled={isLocked}
                   onChange={e => { setCid(e.target.value.replace(/\D/g,'').slice(0,11)); setError('') }}
                   maxLength={11}
                   style={{
-                    width: '100%', padding: '13px 16px', fontSize: '1.1rem', fontWeight: 600, letterSpacing: '0.15em',
+                    width: '100%', padding: '13px 16px', fontSize: '1rem', fontWeight: 600, letterSpacing: '0.1em',
+                    background: '#faf8f5', border: `1.5px solid ${error ? '#ef4444' : '#e0d9cf'}`, borderRadius: '12px',
+                    color: '#1a0e04', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', transition: 'border-color 0.2s',
+                  }}
+                  onFocus={e => e.target.style.borderColor = GOLD}
+                  onBlur={e => e.target.style.borderColor = error ? '#ef4444' : '#e0d9cf'}
+                />
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#5c4a38', marginBottom: '8px', letterSpacing: '0.02em' }}>Date of Birth</label>
+                <input
+                  type="date"
+                  value={dob}
+                  disabled={isLocked}
+                  onChange={e => { setDob(e.target.value); setError('') }}
+                  style={{
+                    width: '100%', padding: '13px 16px', fontSize: '1rem', fontWeight: 600,
                     background: '#faf8f5', border: `1.5px solid ${error ? '#ef4444' : '#e0d9cf'}`, borderRadius: '12px',
                     color: '#1a0e04', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', transition: 'border-color 0.2s',
                   }}
@@ -141,25 +221,25 @@ export default function SignupIndex() {
                   onBlur={e => e.target.style.borderColor = error ? '#ef4444' : '#e0d9cf'}
                 />
                 {error && <p style={{ color: '#ef4444', fontSize: '0.78rem', marginTop: '8px' }}>{error}</p>}
-                <p style={{ fontSize: '0.75rem', color: '#a09080', marginTop: '6px' }}>Found on your Citizenship Identity Card (CID)</p>
+                <p style={{ fontSize: '0.75rem', color: '#a09080', marginTop: '6px' }}>All three must match your BCSEA record exactly</p>
               </div>
 
-              <button type="submit" disabled={loading || cid.length !== 11}
+              <button type="submit" disabled={loading || isLocked || !fieldsValid}
                 style={{
                   width: '100%', padding: '14px', fontSize: '0.9rem', fontWeight: 700,
-                  background: loading || cid.length !== 11 ? '#c8b898' : GOLD,
-                  color: '#fff', border: 'none', borderRadius: '12px', cursor: loading || cid.length !== 11 ? 'not-allowed' : 'pointer',
+                  background: loading || isLocked || !fieldsValid ? '#c8b898' : GOLD,
+                  color: '#fff', border: 'none', borderRadius: '12px', cursor: loading || isLocked || !fieldsValid ? 'not-allowed' : 'pointer',
                   fontFamily: 'inherit', letterSpacing: '0.03em', transition: 'all 0.2s',
-                  boxShadow: cid.length === 11 ? '0 4px 16px rgba(170,132,83,0.3)' : 'none',
+                  boxShadow: fieldsValid && !isLocked ? '0 4px 16px rgba(170,132,83,0.3)' : 'none',
                 }}
-                onMouseEnter={e => { if (cid.length === 11 && !loading) e.currentTarget.style.background = '#89764b' }}
-                onMouseLeave={e => { if (cid.length === 11 && !loading) e.currentTarget.style.background = GOLD }}>
+                onMouseEnter={e => { if (fieldsValid && !loading && !isLocked) e.currentTarget.style.background = '#89764b' }}
+                onMouseLeave={e => { if (fieldsValid && !loading && !isLocked) e.currentTarget.style.background = GOLD }}>
                 {loading ? (
                   <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                     <svg style={{ animation: 'spin 1s linear infinite', width: '16px', height: '16px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-                    Searching BCSEA Records…
+                    Verifying with BCSEA Records…
                   </span>
-                ) : 'Verify CID →'}
+                ) : isLocked ? `Locked — retry in ${lockRemaining}s` : 'Verify Identity →'}
               </button>
             </form>
           </div>
